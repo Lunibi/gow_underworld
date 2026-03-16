@@ -31,9 +31,10 @@
         .kingdom.done::after { display: block; }
         .kingdom.done { background: rgba(0, 255, 0, 0.25); border-color: rgba(0, 255, 0, 0.5); }
 
-        button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; }
+        button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; transition: all 0.2s; min-width: 140px; }
         .btn-edit { background: #d4a017; color: black; }
         .btn-reset { background: #722; color: white; }
+        .btn-confirm { background: #ff0000 !important; color: white; box-shadow: 0 0 10px rgba(255,0,0,0.5); }
         .edit-active { outline: 3px solid orange; background: orange; }
     </style>
 </head>
@@ -42,18 +43,20 @@
 <div class="header">
     <h3 style="margin:0; margin-right: 20px;">Deep Delve Tracker</h3>
     <button id="editBtn" class="btn-edit" onclick="toggleEditMode()">Verschiebe-Modus: AUS</button>
-    <button class="btn-reset" onclick="resetAll()">Haken Reset</button>
-    <button style="background: #444; color: white;" onclick="resetPositions()">Pos. Reset</button>
+    <button id="resetBtn" class="btn-reset" onclick="handleReset()">Haken Reset</button>
+    <button id="posResetBtn" style="background: #444; color: white;" onclick="handlePosReset()">Pos. Reset</button>
 </div>
 
 <div class="map-container" id="mapContainer">
-    <img src="GoW_Underworld_3177x3105.jpg" alt="Bild konnte nicht geladen werden. Prüfe den Dateinamen!">
+    <img src="GoW_Underworld_3177x3105.jpg" alt="Karte fehlt!">
 </div>
 
 <script>
     const mapContainer = document.getElementById('mapContainer');
     const editBtn = document.getElementById('editBtn');
     let isEditMode = false;
+    let resetTimer = null;
+    let posResetTimer = null;
 
     const defaultPositions = {
         "Mirrored Halls": {t: 10, l: 41}, "Emperinazar": {t: 8, l: 54}, "Frostfire Keep": {t: 15, l: 73},
@@ -72,7 +75,6 @@
     };
 
     function initKingdoms() {
-        // Aufräumen für Reset
         const existing = document.querySelectorAll('.kingdom');
         existing.forEach(e => e.remove());
 
@@ -119,21 +121,49 @@
         editBtn.classList.toggle('edit-active');
     }
 
-    function resetAll() {
-        if (confirm('Alle Haken entfernen?')) {
+    // Reset Haken Logik (2-Klick)
+    function handleReset() {
+        const btn = document.getElementById('resetBtn');
+        if (resetTimer) {
+            // Zweiter Klick erfolgt
+            clearTimeout(resetTimer);
+            resetTimer = null;
+            btn.classList.remove('btn-confirm');
+            btn.textContent = "Haken Reset";
             document.querySelectorAll('.kingdom').forEach(k => {
                 k.classList.remove('done');
                 localStorage.removeItem('done_' + k.dataset.name);
             });
+        } else {
+            // Erster Klick
+            btn.classList.add('btn-confirm');
+            btn.textContent = "Sicher? Klick!";
+            resetTimer = setTimeout(() => {
+                btn.classList.remove('btn-confirm');
+                btn.textContent = "Haken Reset";
+                resetTimer = null;
+            }, 3000);
         }
     }
 
-    function resetPositions() {
-        if (confirm('Alle Kreise auf Standard-Positionen zurücksetzen?')) {
-            Object.keys(defaultPositions).forEach(name => {
-                localStorage.removeItem('pos_' + name);
-            });
+    // Reset Positionen Logik (2-Klick)
+    function handlePosReset() {
+        const btn = document.getElementById('posResetBtn');
+        if (posResetTimer) {
+            clearTimeout(posResetTimer);
+            posResetTimer = null;
+            btn.classList.remove('btn-confirm');
+            btn.textContent = "Pos. Reset";
+            Object.keys(defaultPositions).forEach(name => localStorage.removeItem('pos_' + name));
             initKingdoms();
+        } else {
+            btn.classList.add('btn-confirm');
+            btn.textContent = "Wirklich?";
+            posResetTimer = setTimeout(() => {
+                btn.classList.remove('btn-confirm');
+                btn.textContent = "Pos. Reset";
+                posResetTimer = null;
+            }, 3000);
         }
     }
 </script>
