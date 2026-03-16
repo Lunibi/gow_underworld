@@ -18,9 +18,10 @@
             transform: translate(-50%, -50%);
             background: rgba(255, 255, 255, 0.05);
             border: 2px solid rgba(255, 255, 255, 0.2);
+            z-index: 10;
         }
         
-        body.edit-mode .kingdom { cursor: move; background: rgba(255, 165, 0, 0.4); border: 3px solid orange; }
+        body.edit-mode .kingdom { cursor: move; background: rgba(255, 165, 0, 0.4); border: 3px solid orange; z-index: 20; }
         body.edit-mode .kingdom::after { display: none !important; }
 
         .kingdom::after {
@@ -97,13 +98,20 @@
 
             div.onmousedown = function(e) {
                 if (!isEditMode) return;
-                const rect = mapContainer.getBoundingClientRect();
-                function moveAt(px, py) {
-                    div.style.left = ((px - rect.left) / rect.width) * 100 + '%';
-                    div.style.top = ((py - rect.top) / rect.height) * 100 + '%';
+                
+                // Wir nutzen ClientX/Y (Viewport) statt PageX/Y
+                function onMouseMove(ev) {
+                    const rect = mapContainer.getBoundingClientRect();
+                    let x = ((ev.clientX - rect.left) / rect.width) * 100;
+                    let y = ((ev.clientY - rect.top) / rect.height) * 100;
+                    
+                    // Grenzen einhalten (0-100%)
+                    div.style.left = Math.max(0, Math.min(100, x)) + '%';
+                    div.style.top = Math.max(0, Math.min(100, y)) + '%';
                 }
-                function onMouseMove(ev) { moveAt(ev.pageX, ev.pageY); }
+
                 document.addEventListener('mousemove', onMouseMove);
+                
                 document.onmouseup = function() {
                     document.removeEventListener('mousemove', onMouseMove);
                     localStorage.setItem('pos_' + name, JSON.stringify({ top: div.style.top, left: div.style.left }));
@@ -121,11 +129,9 @@
         editBtn.classList.toggle('edit-active');
     }
 
-    // Reset Haken Logik (2-Klick)
     function handleReset() {
         const btn = document.getElementById('resetBtn');
         if (resetTimer) {
-            // Zweiter Klick erfolgt
             clearTimeout(resetTimer);
             resetTimer = null;
             btn.classList.remove('btn-confirm');
@@ -135,7 +141,6 @@
                 localStorage.removeItem('done_' + k.dataset.name);
             });
         } else {
-            // Erster Klick
             btn.classList.add('btn-confirm');
             btn.textContent = "Sicher? Klick!";
             resetTimer = setTimeout(() => {
@@ -146,7 +151,6 @@
         }
     }
 
-    // Reset Positionen Logik (2-Klick)
     function handlePosReset() {
         const btn = document.getElementById('posResetBtn');
         if (posResetTimer) {
