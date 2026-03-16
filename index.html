@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>GoW Underworld Tracker</title>
+    <style>
+        body { background: #121212; color: #e0e0e0; font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; }
+        .header { padding: 10px; background: #1f1f1f; width: 100%; text-align: center; border-bottom: 1px solid #444; position: sticky; top: 0; z-index: 100; display: flex; justify-content: center; gap: 15px; align-items: center; }
+        
+        .map-container { position: relative; margin: 20px; line-height: 0; user-select: none; display: inline-block; }
+        img { max-width: 95vw; height: auto; display: block; border: 1px solid #444; pointer-events: none; }
+        
+        .kingdom {
+            position: absolute;
+            width: 80px; height: 80px;
+            cursor: pointer; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.05);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        body.edit-mode .kingdom { cursor: move; background: rgba(255, 165, 0, 0.4); border: 3px solid orange; }
+        body.edit-mode .kingdom::after { display: none !important; }
+
+        .kingdom::after {
+            content: '✔'; font-size: 50px;
+            color: #00ff00;
+            text-shadow: 0 0 10px #000, 0 0 5px #000; display: none; pointer-events: none;
+        }
+        .kingdom.done::after { display: block; }
+        .kingdom.done { background: rgba(0, 255, 0, 0.25); border-color: rgba(0, 255, 0, 0.5); }
+
+        button { padding: 10px 15px; cursor: pointer; border: none; border-radius: 4px; font-weight: bold; }
+        .btn-edit { background: #d4a017; color: black; }
+        .btn-reset { background: #722; color: white; }
+        .edit-active { outline: 3px solid orange; background: orange; }
+    </style>
+</head>
+<body onload="initKingdoms()">
+
+<div class="header">
+    <h3 style="margin:0; margin-right: 20px;">Deep Delve Tracker</h3>
+    <button id="editBtn" class="btn-edit" onclick="toggleEditMode()">Verschiebe-Modus: AUS</button>
+    <button class="btn-reset" onclick="resetAll()">Haken Reset</button>
+    <button style="background: #444; color: white;" onclick="resetPositions()">Pos. Reset</button>
+</div>
+
+<div class="map-container" id="mapContainer">
+    <img src="GoW_Underworld_3177x3105.jpg" alt="Bild konnte nicht geladen werden. Prüfe den Dateinamen!">
+</div>
+
+<script>
+    const mapContainer = document.getElementById('mapContainer');
+    const editBtn = document.getElementById('editBtn');
+    let isEditMode = false;
+
+    const defaultPositions = {
+        "Mirrored Halls": {t: 10, l: 41}, "Emperinazar": {t: 8, l: 54}, "Frostfire Keep": {t: 15, l: 73},
+        "Illithia": {t: 17, l: 89}, "Hell Gate": {t: 18, l: 31}, "Werewoods": {t: 23, l: 19},
+        "Silver Necropolis": {t: 31, l: 11}, "The Warrens": {t: 24, l: 54}, "Court of Foxes": {t: 22, l: 63},
+        "Amanithrax": {t: 28, l: 44}, "Dark Court": {t: 35, l: 33}, "Tinker Town": {t: 36, l: 56},
+        "Primal Rift": {t: 31, l: 67}, "Hall of Guardians": {t: 29, l: 80}, "Crypt Keepers": {t: 41, l: 18},
+        "Indrajits Palace": {t: 46, l: 31}, "Fire Rift": {t: 48, l: 54}, "Duergaroth": {t: 45, l: 65},
+        "Wyrmrun": {t: 40, l: 77}, "Fang Moor": {t: 41, l: 88}, "Sea of Sorrow": {t: 53, l: 10},
+        "The Labyrinth": {t: 58, l: 26}, "Wild Court": {t: 61, l: 37}, "Dark Pits": {t: 55, l: 72},
+        "Fell Roost": {t: 52, l: 85}, "The Black Heart": {t: 64, l: 15}, "Eldrazhor": {t: 67, l: 47},
+        "Stonesong Eyrie": {t: 67, l: 60}, "Obsidian Depths": {t: 61, l: 65}, "All-Seeing Eye": {t: 65, l: 79},
+        "Nightmare Circus": {t: 69, l: 91}, "Depths of Sin": {t: 79, l: 11}, "City of Thieves": {t: 83, l: 26},
+        "Lyraszas Lair": {t: 80, l: 40}, "Dripping Caverns": {t: 77, l: 71}, "Sunken Fleet": {t: 83, l: 87},
+        "The Deep Hive": {t: 89, l: 54}, "Umbral Nexus": {t: 89, l: 68}
+    };
+
+    function initKingdoms() {
+        // Aufräumen für Reset
+        const existing = document.querySelectorAll('.kingdom');
+        existing.forEach(e => e.remove());
+
+        Object.keys(defaultPositions).forEach(name => {
+            const div = document.createElement('div');
+            div.className = 'kingdom';
+            div.dataset.name = name;
+            
+            const savedPos = JSON.parse(localStorage.getItem('pos_' + name));
+            div.style.top = savedPos ? savedPos.top : defaultPositions[name].t + '%';
+            div.style.left = savedPos ? savedPos.left : defaultPositions[name].l + '%';
+
+            if (localStorage.getItem('done_' + name) === 'true') div.classList.add('done');
+
+            div.addEventListener('click', () => {
+                if (isEditMode) return;
+                div.classList.toggle('done');
+                localStorage.setItem('done_' + name, div.classList.contains('done'));
+            });
+
+            div.onmousedown = function(e) {
+                if (!isEditMode) return;
+                const rect = mapContainer.getBoundingClientRect();
+                function moveAt(px, py) {
+                    div.style.left = ((px - rect.left) / rect.width) * 100 + '%';
+                    div.style.top = ((py - rect.top) / rect.height) * 100 + '%';
+                }
+                function onMouseMove(ev) { moveAt(ev.pageX, ev.pageY); }
+                document.addEventListener('mousemove', onMouseMove);
+                document.onmouseup = function() {
+                    document.removeEventListener('mousemove', onMouseMove);
+                    localStorage.setItem('pos_' + name, JSON.stringify({ top: div.style.top, left: div.style.left }));
+                    document.onmouseup = null;
+                };
+            };
+            mapContainer.appendChild(div);
+        });
+    }
+
+    function toggleEditMode() {
+        isEditMode = !isEditMode;
+        document.body.classList.toggle('edit-mode');
+        editBtn.textContent = isEditMode ? "Verschiebe-Modus: AN" : "Verschiebe-Modus: AUS";
+        editBtn.classList.toggle('edit-active');
+    }
+
+    function resetAll() {
+        if (confirm('Alle Haken entfernen?')) {
+            document.querySelectorAll('.kingdom').forEach(k => {
+                k.classList.remove('done');
+                localStorage.removeItem('done_' + k.dataset.name);
+            });
+        }
+    }
+
+    function resetPositions() {
+        if (confirm('Alle Kreise auf Standard-Positionen zurücksetzen?')) {
+            Object.keys(defaultPositions).forEach(name => {
+                localStorage.removeItem('pos_' + name);
+            });
+            initKingdoms();
+        }
+    }
+</script>
+</body>
+</html>
